@@ -356,7 +356,11 @@ def test_crash_recovery_detects_dead_and_recycled_pids(tmp_path):
         # Mark both as running with orphaned leases
         db.mark_running(j_dead["id"], pid=99999999, pgid=99999999)
         db.acquire_lease(j_dead["id"], ["GPU-111"], 8000, 0)
-        db.mark_running(j_recycled["id"], pid=os.getpid(), pgid=os.getpgrp())
+        from gbench.utils.proc_compat import get_process_group
+
+        db.mark_running(
+            j_recycled["id"], pid=os.getpid(), pgid=get_process_group(os.getpid())
+        )
         db.acquire_lease(j_recycled["id"], ["GPU-222"], 8001, 0)
 
         # Fake /proc reader: current PID is python/pytest, not gbench.cli
@@ -444,12 +448,9 @@ def test_long_stdout_line_and_pre_spawn_cancel_and_finally_kill(tmp_path):
             except asyncio.CancelledError:
                 pass
             assert db.list_leases() == []
-            try:
-                os.kill(child_pid, 0)
-                still_alive = True
-            except OSError:
-                still_alive = False
-            assert still_alive is False
+            from gbench.utils.proc_compat import pid_alive
+
+            assert pid_alive(child_pid) is False
         finally:
             await qm.stop()
             db.close()
@@ -505,20 +506,30 @@ def test_recover_watches_alive_pid_and_cancel_kills_pgid(
         db.acquire_lease(j_cancel["id"], ["GPU-222"], 8001, 0)
 
         alive_state = {12345: True, 23456: True}
-        killed: list[tuple[int, int]] = []
+        killed: list[tuple[int, object]] = []
 
         def fake_alive(pid, expected_ticks=None):
             return bool(alive_state.get(pid, False))
 
-        def fake_killpg(pgid, sig):
-            killed.append((pgid, sig))
-            if pgid == 23456 and sig in (signal.SIGTERM, signal.SIGKILL):
-                alive_state[23456] = False
-
         monkeypatch.setattr(
             "gbench.web.queue_manager.is_gbench_process_alive", fake_alive
         )
-        monkeypatch.setattr(os, "killpg", fake_killpg)
+        if hasattr(os, "killpg"):
+            def fake_killpg(pgid, sig):
+                killed.append((pgid, sig))
+                if pgid == 23456 and sig in (signal.SIGTERM, signal.SIGKILL):
+                    alive_state[23456] = False
+
+            monkeypatch.setattr(os, "killpg", fake_killpg)
+        else:
+            def fake_term(pgid, *, force=False, proc=None):
+                killed.append((pgid, "force" if force else "graceful"))
+                if pgid == 23456:
+                    alive_state[23456] = False
+
+            monkeypatch.setattr(
+                "gbench.web.queue_manager.terminate_process_group", fake_term
+            )
 
         qm = QueueManager(
             db=db,
@@ -533,7 +544,10 @@ def test_recover_watches_alive_pid_and_cancel_kills_pgid(
         # Cancel j_cancel via pgid while proc is None
         res_cancel = await qm.cancel_job(j_cancel["id"])
         assert res_cancel["status"] == "cancelled"
-        assert (23456, signal.SIGTERM) in killed
+        if hasattr(os, "killpg"):
+            assert (23456, signal.SIGTERM) in killed
+        else:
+            assert (23456, "graceful") in killed
 
         # Simulate j_watch exiting naturally
         alive_state[12345] = False
@@ -827,8 +841,9 @@ def test_file_backed_logs_drain_and_lazy_replay_after_restart(
             assert done
             log_file = res_dir / ".gbench_web_logs" / f"{job['id']}.log"
             assert log_file.is_file()
-            assert (log_file.parent.stat().st_mode & 0o777) == 0o700
-            assert (log_file.stat().st_mode & 0o777) == 0o600
+            if os.name != "nt":
+                assert (log_file.parent.stat().st_mode & 0o777) == 0o700
+                assert (log_file.stat().st_mode & 0o777) == 0o600
             lines1 = qm1.get_logs(job["id"])
             assert "line-one" in lines1
             assert "trailing-without-newline" in lines1
