@@ -537,6 +537,14 @@ class _Detok:
         self.relay.stop()
 
 
+def test_the_decoder_listens_with_a_backlog_of_128():
+    """With socketserver's default backlog of 5, 32 client threads got 12-18 connection resets per
+    400 requests; the launcher reads each one as a reply that could not be decoded."""
+    with _Detok({}) as relay:
+        assert relay._server.request_queue_size == 128
+        assert relay._server.daemon_threads is True
+
+
 def test_a_deleted_reply_is_recovered_through_gbenchs_decoder(plain_engine, monkeypatch):
     plain_engine.reply.update(ids=[31, 32, 1])
     with _Detok({(31, 32): "Thought: ok\nAction:\n{}<end_action>Observation: x"}) as relay:

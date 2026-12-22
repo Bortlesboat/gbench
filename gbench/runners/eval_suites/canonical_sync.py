@@ -81,7 +81,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 # Suites reconciled against a pinned external harness (delegated container / adapter builds).
 CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
     "gaia2": {
-        "synced": "2026-10-09.2",
+        "synced": "2026-12-22",
         "upstream": "meta-agents-research-environments (PyPI)",
         "revision": "1.2.0",
         "dataset": ("meta-agents-research-environments/gaia2@78ea3bdbdeec2bdcd6afa5420915d8a22f23e"
@@ -144,8 +144,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "a request that declared no tools, as ARE declares none), are recovered in "
                    "generation order from the token ids decoded with special tokens kept by "
                    "gbench's DetokenizeRelay (a thread of gbench's process on the bridge "
-                   "gateway that only turns token ids into text: the served tokenizer's "
-                   "/detokenize, else the run's tokenizer) or, moved text only, from the "
+                   "gateway, with a listen backlog of 128, that only turns token ids into text: "
+                   "the served tokenizer's /detokenize, else the run's tokenizer) or, moved text "
+                   "only, from the "
                    "reasoning followed by the content, and handed to ARE as the reply, which "
                    "parses it as any reply (the model's outcome); counted in "
                    "server_parser_events and server_parser_recovered_from and named in "
@@ -6087,7 +6088,7 @@ CODE_FP: Dict[str, str] = {
     "fortress": "165c39b1861ea15a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "0aaf177a759f7d84",
-    "gaia2": "37072783f181fcc3",
+    "gaia2": "e7cb1ed1fb5d3dbe",
     "gdpval": "801ef2e444d1b168",
     "gemini_budget": "19b005ca590fa821",
     "gemini_relay": "6b4618a84c2485bf",
@@ -6254,7 +6255,7 @@ FP_ANCHORS: Dict[str, str] = {
     "fortress": "c58a10570ca21478",
     "frames": "8e55a2d508e70957",
     "gaia": "9d50d45cea029a04",
-    "gaia2": "368a19c4d7a86102",
+    "gaia2": "9d2a54a4263fa0a0",
     "gdpval": "e0232b4545445fb9",
     "gemini_budget": "6ba2582d8ad0ba69",
     "gemini_relay": "8ea8ee6755e2694f",

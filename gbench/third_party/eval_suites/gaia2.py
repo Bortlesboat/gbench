@@ -465,8 +465,14 @@ class DetokenizeRelay:
                 relay.counts["refused"] += 1
                 return self._reply(404, {"text": None})
 
-        self._server = http.server.ThreadingHTTPServer((self.bind_host, 0), Handler)
-        self._server.daemon_threads = True
+        class _Server(http.server.ThreadingHTTPServer):
+            # A listen backlog of 128 (socketserver's default is 5), as swebench_common's relay:
+            # every agent reply is decoded here, and a connection the kernel resets before this
+            # server sees it is a reply decoded to None that no counter shows.
+            daemon_threads = True
+            request_queue_size = 128
+
+        self._server = _Server((self.bind_host, 0), Handler)
         self._thread = threading.Thread(target=self._server.serve_forever, name=self.name,
                                         daemon=True)
         self._thread.start()
